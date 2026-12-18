@@ -1,0 +1,62 @@
+name: "HK Aftermarket Wrap + Volume Anomaly Movers"
+
+on:
+  schedule:
+    # 08:20 UTC Mon-Fri = 16:20 HKT/MOT Mon-Fri (after HKEX closing auction 16:10)
+    - cron: "20 8 * * 1-5"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Dry run (save Discord JSON under output/ without sending)"
+        type: boolean
+        default: false
+      force:
+        description: "Bypass weekend and HKEX holiday guard"
+        type: boolean
+        default: true
+
+jobs:
+  hk-aftermarket:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run HK Aftermarket Wrap + Volume Anomaly Movers
+        env:
+          DISCORD_WEBHOOK_HK_BRIEF: ${{ secrets.DISCORD_WEBHOOK_HK_BRIEF }}
+          DISCORD_WEBHOOK_HK_BRIEF_2: ${{ secrets.DISCORD_WEBHOOK_HK_BRIEF_2 }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          JIN10_MCP_TOKEN: ${{ secrets.JIN10_MCP_TOKEN }}
+          OPENROUTER_MODEL: ${{ vars.OPENROUTER_MODEL || 'openai/gpt-4o-mini' }}
+          HK_MIN_MARKET_CAP_HKD: ${{ vars.HK_MIN_MARKET_CAP_HKD || '10000000000' }}
+          HK_MIN_TURNOVER_HKD: ${{ vars.HK_MIN_TURNOVER_HKD || '100000000' }}
+          HK_MIN_RVOL: ${{ vars.HK_MIN_RVOL || '2.0' }}
+          HK_MIN_ABS_CHANGE_PCT: ${{ vars.HK_MIN_ABS_CHANGE_PCT || '2.0' }}
+        run: |
+          FLAGS=""
+          if [ "${{ github.event.inputs.dry_run }}" = "true" ]; then
+            FLAGS="$FLAGS --dry-run"
+          fi
+          if [ "${{ github.event.inputs.force }}" = "true" ]; then
+            FLAGS="$FLAGS --force"
+          fi
+          python main.py hk-aftermarket $FLAGS
+
+      - name: Upload dry-run outputs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: hk-aftermarket-output
+          path: output/hk_aftermarket/
+          if-no-files-found: ignore
