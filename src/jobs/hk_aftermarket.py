@@ -13,6 +13,7 @@ from src.config import Config
 from src.discord_client import DiscordClient
 from src.hk_calendar import format_hk_timestamps, should_run_hk_today
 from src.hk_volume_movers import build_hk_volume_movers_embed, fetch_hk_volume_movers
+from src.jobs.hk_index_analysis import run_hk_index_charts
 from src.llm_client import LLMClient
 from src.market_data import fetch_hk_aftermarket_snapshot
 from src.news_collector import collect_hk_news
@@ -146,6 +147,7 @@ def run_hk_aftermarket(
         content=f"**港股盤後速報（HK Aftermarket） ｜ {ts['hkt_date']}**",
         embeds=[embed_wrap, embed_volume_movers],
     )
+    index_reports = run_hk_index_charts(config, client, llm, dry_run=dry_run)
     return {
         "skipped": False,
         "timestamp_hkt": ts["hkt_header"],
@@ -153,5 +155,7 @@ def run_hk_aftermarket(
         "volume_gainers_count": len(vol_movers.get("gainers") or []),
         "volume_losers_count": len(vol_movers.get("losers") or []),
         "embeds_count": 2,
+        "index_charts_count": len(index_reports),
         "discord_result": res,
+        "index_reports": index_reports,
     }

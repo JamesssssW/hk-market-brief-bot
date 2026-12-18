@@ -82,11 +82,12 @@ def test_hk_volume_movers_embed_deterministic() -> None:
     }
     embed = build_hk_volume_movers_embed(sample, llm=None)
     assert "港股成交量異動股" in embed["title"]
-    assert "0981.HK" in embed["description"]
+    assert "[**0981.HK**](https://www.futunn.com/hk/stock/00981-HK)" in embed["description"]
+    assert "[SMIC](https://www.tradingview.com/chart/?symbol=HKEX:981)" in embed["description"]
     assert "量比 3.4x" in embed["description"]
     assert "+6.2%" in embed["description"]
     assert "成交 42.5億" in embed["description"]
-    assert "3696.HK" in embed["description"]
+    assert "[**3696.HK**](https://www.futunn.com/hk/stock/03696-HK)" in embed["description"]
     assert "-4.7%" in embed["description"]
 
 

@@ -307,6 +307,18 @@ def _enrich_hk_movers_with_llm(
     return {}
 
 
+def _build_futu_url(hk_code: str) -> str:
+    digits = "".join(ch for ch in hk_code if ch.isdigit())
+    futu_code = f"{int(digits):05d}" if digits else hk_code.replace(".HK", "")
+    return f"https://www.futunn.com/hk/stock/{futu_code}-HK"
+
+
+def _build_tradingview_url(hk_code: str) -> str:
+    digits = "".join(ch for ch in hk_code if ch.isdigit())
+    tv_code = str(int(digits)) if digits else hk_code.replace(".HK", "")
+    return f"https://www.tradingview.com/chart/?symbol=HKEX:{tv_code}"
+
+
 def build_hk_volume_movers_embed(
     movers_data: dict[str, Any],
     llm: LLMClient | None = None,
@@ -330,8 +342,10 @@ def build_hk_volume_movers_embed(
         news = m.get("news") or []
         fallback_reason = news[0][:80] if news else default_reason
         reason = str(ai.get("reason") or fallback_reason).strip()
+        futu_link = f"[**{code}**]({_build_futu_url(code)})"
+        tv_link = f"[{name_zh}]({_build_tradingview_url(code)})"
         return (
-            f"• **{code}** {name_zh}（{sector}）"
+            f"• {futu_link} {tv_link}（{sector}）"
             f"量比 {float(m['rvol']):.1f}x ｜ {float(m['change_pct']):+.1f}% ｜ 成交 {float(m['turnover_hkd_yi']):.1f}億"
             f" | {reason}"
         )
