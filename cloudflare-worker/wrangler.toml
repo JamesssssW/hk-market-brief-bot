@@ -3,8 +3,8 @@ main = "src/index.js"
 compatibility_date = "2025-01-01"
 
 [triggers]
-# Single Cron Trigger covering both 08:45 HKT (00:45 UTC) and 16:20 HKT (08:20 UTC) Mon-Fri
-crons = ["20,45 0,8 * * mon-fri"]
+# Single Cron Trigger covering both 09:05 HKT (01:05 UTC) and 16:20 HKT (08:20 UTC) Mon-Fri
+crons = ["5,20 1,8 * * mon-fri"]
 
 [vars]
 GITHUB_OWNER = "JamesssssW"

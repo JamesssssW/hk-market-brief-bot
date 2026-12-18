@@ -27,7 +27,7 @@ export default {
     if (hkt.weekday === "Sat" || hkt.weekday === "Sun") return;
 
     let workflow = null;
-    if (hkt.hour === 8 && hkt.minute >= 40 && hkt.minute <= 50) {
+    if (hkt.hour === 9 && hkt.minute >= 0 && hkt.minute <= 12) {
       workflow = env.WORKFLOW_PREMARKET || "hk_premarket.yml";
     } else if (hkt.hour === 16 && hkt.minute >= 15 && hkt.minute <= 25) {
       workflow = env.WORKFLOW_AFTERMARKET || "hk_aftermarket.yml";

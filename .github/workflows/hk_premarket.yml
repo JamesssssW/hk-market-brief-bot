@@ -2,8 +2,8 @@ name: "HK Pre-Market Briefing + ADR Focus"
 
 on:
   schedule:
-    # 00:45 UTC Mon-Fri = 08:45 HKT/MOT Mon-Fri (15 mins before HKEX pre-opening auction)
-    - cron: "45 0 * * 1-5"
+    # 01:05 UTC Mon-Fri = 09:05 HKT/MOT Mon-Fri (5 mins after Taiwan market open, 25 mins before HKEX open)
+    - cron: "5 1 * * 1-5"
   workflow_dispatch:
     inputs:
       dry_run:

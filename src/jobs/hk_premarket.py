@@ -1,5 +1,5 @@
-"""Job: Hong Kong Pre-Market Briefing (08:45 HKT) — 2 separate Discord Embed cards:
-1) HK Pre-Market Focus (overnight US/China ETFs/USDCNH + past 12h HK/China catalysts & today's econ data)
+"""Job: Hong Kong & APAC Pre-Market Briefing (09:05 HKT) — 2 separate Discord Embed cards:
+1) HK & APAC Pre-Market Focus (overnight US/China ETFs/USDCNH + JP/KR/TW indices + past 12h catalysts)
 2) Overnight Heavyweight HK ADR & China Proxy Movers
 """
 
@@ -18,7 +18,7 @@ from src.news_collector import collect_hk_news
 
 logger = logging.getLogger(__name__)
 
-HK_PREMARKET_PROMPT = """你係一位資深香港及亞太股市交易員兼財經編輯，專門喺港股開市前（08:45 HKT）為 Discord 讀者撰寫精簡、高含金量嘅【港股及亞太盤前速報】卡片內容。
+HK_PREMARKET_PROMPT = """你係一位資深香港及亞太股市交易員兼財經編輯，專門喺港股開市前（09:05 HKT，台股開盤後 5 分鐘）為 Discord 讀者撰寫精簡、高含金量嘅【港股及亞太盤前速報】卡片內容。
 
 你必須嚴格遵守以下語言風格、格式結構同準確性規則：
 
