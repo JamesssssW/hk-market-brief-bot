@@ -36,9 +36,13 @@ HK_PREMARKET_PROMPT = """你係一位資深香港股市交易員兼財經編輯�
 • [事件事實與關鍵數據] | [對今日港股大市、板塊或開盤定價嘅實際影響]
 • ...（精選 5 至 8 條最具港股交易價值嘅焦點：內地政策／央行／宏觀數據、重磅科技／中概股消息、美股龍頭或債息外溢效應、以及今日中港／美國即將公布嘅重要經濟數據預告。每條必須用「 | 」分隔「事實」同「影響」！）
 
-## 3. 防幻覺規則
+## 3. 新聞來源超連結規則（必須遵守）
+- 「過去12小時焦點」入面**每一條摘要結尾都必須加上可點擊嘅 Markdown 新聞來源超連結**，格式為 `（[來源名稱](完整URL)）`（例如 `（[金十快訊](https://...)）`、`（[CNBC](https://...)）`、`（[Google新聞](https://...)）`）。
+- URL **必須 100% 原封不動取自輸入 JSON 嘅 `url` 欄位**，嚴禁自行捏造或修改網址；若該條資料確實無 `url` 欄位，請標註 `（來源：金十數據）`。
+
+## 4. 防幻覺規則
 - 所有指數漲跌幅、KWEB/FXI/USDCNH 報價與經濟數據**必須嚴格來自輸入 JSON**，嚴禁自行捏造。
-- 總字數控制在 900 中文字以內，方便單屏快讀。
+- 總字數控制在 1,100 中文字以內，方便單屏快讀。
 """
 
 
@@ -119,9 +123,14 @@ def _build_deterministic_premarket_focus(macro: dict[str, Any], news_bundle: dic
         "**過去12小時焦點**",
     ]
     for fl in (news_bundle.get("jin10_flashes") or [])[:4]:
-        lines.append(f"• {fl['content'][:110]}")
+        u = fl.get("url") or ""
+        src = f"（[金十快訊]({u})）" if u else "（來源：金十數據）"
+        lines.append(f"• {fl['content'][:100]}{src}")
     for item in (news_bundle.get("hk_rss_headlines") or [])[:4]:
-        lines.append(f"• {item['title'][:110]}")
+        u = item.get("url") or ""
+        sname = item.get("source") or "新聞"
+        src = f"（[{sname}]({u})）" if u else f"（來源：{sname}）"
+        lines.append(f"• {item['title'][:100]}{src}")
     return "\n".join(lines)
 
 
@@ -130,7 +139,7 @@ def run_hk_premarket(
     *,
     dry_run: bool = False,
     force: bool = False,
-    include_sources: bool = False,
+    include_sources: bool = True,
 ) -> dict[str, Any]:
     ok, reason = should_run_hk_today(force=force)
     logger.info(reason)
@@ -144,10 +153,6 @@ def run_hk_premarket(
 
     llm = LLMClient(config)
     sys_prompt = HK_PREMARKET_PROMPT
-    if include_sources or config.include_source_links:
-        sys_prompt += "\n- 喺每條焦點最後如有對應原文 URL，請簡短附上 `[來源](URL)`。"
-    else:
-        sys_prompt += "\n- 不需要附加 URL 連結，保持版面極致簡潔。"
 
     context = {
         "timestamps": ts,

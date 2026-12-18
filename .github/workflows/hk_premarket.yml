@@ -17,7 +17,7 @@ on:
       include_sources:
         description: "Include clickable news source links"
         type: boolean
-        default: false
+        default: true
 
 jobs:
   hk-premarket:
@@ -43,7 +43,7 @@ jobs:
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           JIN10_MCP_TOKEN: ${{ secrets.JIN10_MCP_TOKEN }}
           OPENROUTER_MODEL: ${{ vars.OPENROUTER_MODEL || 'openai/gpt-4o-mini' }}
-          INCLUDE_SOURCE_LINKS: ${{ vars.INCLUDE_SOURCE_LINKS || 'false' }}
+          INCLUDE_SOURCE_LINKS: ${{ vars.INCLUDE_SOURCE_LINKS || 'true' }}
         run: |
           FLAGS=""
           if [ "${{ github.event.inputs.dry_run }}" = "true" ]; then

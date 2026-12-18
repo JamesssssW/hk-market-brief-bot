@@ -81,6 +81,6 @@ def load_config() -> Config:
         hk_min_rvol=_env_float("HK_MIN_RVOL", 2.0),
         hk_min_abs_change_pct=_env_float("HK_MIN_ABS_CHANGE_PCT", 2.0),
         hk_max_movers_per_side=_env_int("HK_MAX_MOVERS_PER_SIDE", 8),
-        include_source_links=_env_bool("INCLUDE_SOURCE_LINKS", False),
+        include_source_links=_env_bool("INCLUDE_SOURCE_LINKS", True),
         output_dir=Path(os.getenv("OUTPUT_DIR", "output")),
     )

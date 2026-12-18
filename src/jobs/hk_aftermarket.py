@@ -42,9 +42,13 @@ HK_AFTERMARKET_PROMPT = """你係一位資深香港股市交易員兼財經編�
 • [事件事實或政策／業績／資金面催化劑] | [對港股板塊及後市影響]
 • ...（精選 4 至 6 條今日最具影響力嘅港股與中港市場焦點，每條用「 | 」分隔事實與影響）
 
-## 3. 防幻覺規則
+## 3. 新聞來源超連結規則（必須遵守）
+- 「全日焦點總結」入面**每一條摘要結尾都必須加上可點擊嘅 Markdown 新聞來源超連結**，格式為 `（[來源名稱](完整URL)）`（例如 `（[金十快訊](https://...)）`、`（[CNBC](https://...)）`、`（[Google新聞](https://...)）`）。
+- URL **必須 100% 原封不動取自輸入 JSON 嘅 `url` 欄位**，嚴禁自行捏造或修改網址；若該條資料確實無 `url` 欄位，請標註 `（來源：金十數據）`。
+
+## 4. 防幻覺規則
 - 所有指數點數、漲跌幅、代表股升跌幅與新聞內容**必須嚴格來自輸入 JSON**，嚴禁自行捏造數字。
-- 總字數控制在 1,000 中文字以內。
+- 總字數控制在 1,200 中文字以內。
 """
 
 
@@ -72,7 +76,9 @@ def _build_deterministic_aftermarket(snapshot: dict[str, Any], news_bundle: dict
         "**全日焦點總結**",
     ]
     for fl in (news_bundle.get("jin10_flashes") or [])[:4]:
-        lines.append(f"• {fl['content'][:110]}")
+        u = fl.get("url") or ""
+        src = f"（[金十快訊]({u})）" if u else "（來源：金十數據）"
+        lines.append(f"• {fl['content'][:100]}{src}")
     return "\n".join(lines)
 
 
