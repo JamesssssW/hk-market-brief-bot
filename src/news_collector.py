@@ -28,6 +28,10 @@ HK_RSS_FEEDS: list[tuple[str, str]] = [
         "Google News 中概/科網",
         "https://news.google.com/rss/search?q=%E4%B8%AD%E6%A6%82%E8%82%A1+OR+%E9%A8%B0%E8%A8%8A+OR+%E9%98%BF%E9%87%8C%E5%B7%B4%E5%B7%B4+OR+%E7%BE%8E%E5%9C%98+when:1d&hl=zh-HK&gl=HK&ceid=HK:zh-Hant",
     ),
+    (
+        "Google News 日韓台股",
+        "https://news.google.com/rss/search?q=%E6%97%A5%E8%82%A1+OR+%E6%97%A5%E7%B6%93+OR+%E9%9F%93%E8%82%A1+OR+KOSPI+OR+%E5%8F%B0%E8%82%A1+OR+%E5%8F%B0%E7%A9%8D%E9%9B%BB+when:1d&hl=zh-TW&gl=TW&ceid=TW:zh-Hant",
+    ),
     ("CNBC Asia", "https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=19832390"),
     ("CNBC Markets", "https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=20910258"),
 ]
@@ -36,6 +40,8 @@ HK_JIN10_KEYWORDS = (
     "港股", "恒指", "恒生", "港交所", "南向资金", "南向資金", "北水", "香港",
     "中概", "人民币", "人民幣", "央行", "中国", "中國", "降准", "降準", "降息",
     "LPR", "PMI", "CPI", "GDP", "美联储", "美聯儲", "美股", "关税", "關稅",
+    "日经", "日經", "日股", "日本央行", "日元", "日圓", "韩国", "韓國", "韩股", "韓股",
+    "台股", "台积电", "台積電", "台湾", "台灣", "三星", "海力士", "亚太", "亞太",
     "腾讯", "騰訊", "阿里", "美团", "美團", "小米", "比亚迪", "比亞迪",
     "中芯", "理想", "小鹏", "小鵬", "蔚来", "蔚來", "京东", "京東", "百度",
     "汇丰", "滙豐", "友邦", "芯片", "半導體", "AI", "原油", "黄金", "黃金",
@@ -177,8 +183,8 @@ def collect_hk_news(token: str = "", hours: int = 12) -> dict[str, Any]:
     if token:
         try:
             client = Jin10McpClient(token)
-            # 1. Quotes for USDCNH and HSI
-            for code in ("USDCNH", "HSI"):
+            # 1. Quotes for USDCNH, USDJPY, HSI, and N225
+            for code in ("USDCNH", "USDJPY", "HSI", "N225"):
                 try:
                     q = client.call_tool("get_quote", {"code": code})
                     if isinstance(q, dict) and q.get("data"):

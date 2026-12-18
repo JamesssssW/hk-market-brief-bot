@@ -12,7 +12,7 @@ import yfinance as yf
 
 logger = logging.getLogger(__name__)
 
-# Pre-market global & China proxy symbols
+# Pre-market global, Asia-Pacific (JP/KR/TW), and China proxy symbols
 HK_PREMARKET_SYMBOLS: dict[str, str] = {
     "^DJI": "道指",
     "^GSPC": "標普500",
@@ -20,7 +20,12 @@ HK_PREMARKET_SYMBOLS: dict[str, str] = {
     "KWEB": "中概互聯網 ETF (KWEB)",
     "FXI": "中國大盤 ETF (FXI)",
     "EWH": "香港 ETF (EWH)",
+    "^N225": "日經225 (日股)",
+    "^KS11": "韓國綜合指數 (KOSPI)",
+    "^TWII": "台灣加權指數 (TAIEX)",
+    "TSM": "台積電 ADR (TSM)",
     "CNY=X": "美元兌在岸人民幣",
+    "JPY=X": "美元兌日圓 (USD/JPY)",
     "GC=F": "現貨黃金",
     "CL=F": "WTI 原油",
 }
