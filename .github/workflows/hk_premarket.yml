@@ -1,9 +1,7 @@
 name: "HK Pre-Market Briefing + ADR Focus"
 
 on:
-  schedule:
-    # 01:05 UTC Mon-Fri = 09:05 HKT/MOT Mon-Fri (5 mins after Taiwan market open, 25 mins before HKEX open)
-    - cron: "5 1 * * 1-5"
+  # 定時排程改由 Cloudflare Worker (hk-market-scheduler，位於 HK-Stock-RS-Bot) 於週一至五 09:05 HKT 透過 workflow_dispatch 觸發
   workflow_dispatch:
     inputs:
       dry_run:
