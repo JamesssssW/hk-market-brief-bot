@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CLI entrypoint for Hong Kong Pre-Market & Post-Market Discord Briefing Bot."""
+"""CLI entrypoint for Hong Kong Pre-Market, Midday & Post-Market Discord Briefing Bot."""
 
 from __future__ import annotations
 
@@ -10,6 +10,7 @@ import sys
 
 from src.config import load_config
 from src.jobs.hk_aftermarket import run_hk_aftermarket
+from src.jobs.hk_midday import run_hk_midday
 from src.jobs.hk_premarket import run_hk_premarket
 
 
@@ -22,11 +23,11 @@ def _setup_logging(verbose: bool = False) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        description="Hong Kong Stock Market Pre-Market & Post-Market Discord Bot"
+        description="Hong Kong Stock Market Pre-Market, Midday & Post-Market Discord Bot"
     )
     parser.add_argument(
         "job",
-        choices=["hk-premarket", "hk-aftermarket", "all"],
+        choices=["hk-premarket", "hk-midday", "hk-aftermarket", "all"],
         help="Which HK market briefing job to run.",
     )
     parser.add_argument("--dry-run", action="store_true", help="Save Discord JSON payloads under output/ without sending")
@@ -45,6 +46,13 @@ def main(argv: list[str] | None = None) -> int:
             dry_run=args.dry_run,
             force=args.force,
             include_sources=args.include_sources,
+        )
+
+    if args.job in ("hk-midday", "all"):
+        results["hk_midday"] = run_hk_midday(
+            config,
+            dry_run=args.dry_run,
+            force=args.force,
         )
 
     if args.job in ("hk-aftermarket", "all"):

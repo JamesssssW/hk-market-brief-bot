@@ -322,6 +322,8 @@ def _build_tradingview_url(hk_code: str) -> str:
 def build_hk_volume_movers_embed(
     movers_data: dict[str, Any],
     llm: LLMClient | None = None,
+    *,
+    session_label: str = "",
 ) -> dict[str, Any]:
     """Build dedicated Discord Embed card for HKEX Volume Anomaly Movers."""
     f = movers_data.get("filters") or {}
@@ -365,8 +367,9 @@ def build_hk_volume_movers_embed(
     else:
         lines.append(f"• 暫無符合門檻（市值 ≥ {mcap_yi:g}億、成交 ≥ {turnover_yi:g}億）嘅放量急跌港股")
 
+    prefix = f"港股{session_label}成交量異動股" if session_label else "港股成交量異動股"
     return {
-        "title": f"港股成交量異動股（量比 ≥ {rvol_min:g}x ｜ 成交 ≥ {turnover_yi:g}億 ｜ 市值 ≥ {mcap_yi:g}億）",
+        "title": f"{prefix}（量比 ≥ {rvol_min:g}x ｜ 成交 ≥ {turnover_yi:g}億 ｜ 市值 ≥ {mcap_yi:g}億）",
         "description": "\n".join(lines)[:4000],
         "color": 0x8B5CF6,
     }

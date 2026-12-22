@@ -8,6 +8,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from typing import Any
 
 import feedparser
+import requests
 import yfinance as yf
 
 logger = logging.getLogger(__name__)
@@ -28,6 +29,19 @@ HK_PREMARKET_SYMBOLS: dict[str, str] = {
     "JPY=X": "美元兌日圓 (USD/JPY)",
     "GC=F": "現貨黃金",
     "CL=F": "WTI 原油",
+}
+
+# Midday A-share & Asia-Pacific live comparison symbols
+# Note: 000300.SS and 399300.SZ return no Yahoo data; 510300.SS tracks CSI 300 cleanly.
+HK_MIDDAY_APAC_SYMBOLS: dict[str, str] = {
+    "000001.SS": "上證指數",
+    "510300.SS": "滬深300 ETF (510300.SS)",
+    "399001.SZ": "深證成指",
+    "^N225": "日經225",
+    "^KS11": "韓國 KOSPI",
+    "^TWII": "台灣加權",
+    "CNY=X": "美元兌在岸人民幣",
+    "JPY=X": "美元兌日圓",
 }
 
 # Heavyweight HK-listed ADRs & major China US-listed proxies
@@ -53,7 +67,7 @@ HK_ADR_UNIVERSE: list[tuple[str, str, str, str]] = [
     ("HTHT", "1179.HK", "華住集團", "酒店旅遊"),
 ]
 
-# Post-market HK indices & ETFs
+# Post-market & midday HK indices & ETFs
 HK_INDEX_SYMBOLS: dict[str, str] = {
     "^HSI": "恒生指數 (HSI)",
     "^HSCE": "國企指數 (HSCEI)",
@@ -61,7 +75,7 @@ HK_INDEX_SYMBOLS: dict[str, str] = {
     "2800.HK": "盈富基金 (2800.HK)",
 }
 
-# Post-market HK sector bellwethers (grouped by theme)
+# Post-market & midday HK sector bellwethers (grouped by theme)
 HK_SECTOR_BELLWETHERS: list[tuple[str, str, str]] = [
     ("0700.HK", "騰訊", "大型科網"),
     ("9988.HK", "阿里", "大型科網"),
@@ -81,8 +95,54 @@ HK_SECTOR_BELLWETHERS: list[tuple[str, str, str]] = [
 ]
 
 
+def _fetch_single_v8_quote(symbol: str) -> dict[str, Any] | None:
+    """Fallback single-symbol fetch via Yahoo Finance Chart v8 API.
+
+    Strictly computes 1-day change using closes[-1] vs closes[-2] (never meta.chartPreviousClose,
+    which is the start-of-range close for range=10d/5d).
+    """
+    try:
+        resp = requests.get(
+            f"https://query1.finance.yahoo.com/v8/finance/chart/{symbol}",
+            params={"range": "10d", "interval": "1d"},
+            headers={"User-Agent": "Mozilla/5.0"},
+            timeout=10,
+        )
+        resp.raise_for_status()
+        res = (resp.json().get("chart", {}).get("result") or [None])[0]
+        if not res:
+            return None
+        timestamps = res.get("timestamp") or []
+        raw_closes = ((res.get("indicators", {}).get("quote") or [{}])[0]).get("close") or []
+        valid: list[tuple[int, float]] = [
+            (int(t), float(c))
+            for t, c in zip(timestamps, raw_closes)
+            if t is not None and c is not None
+        ]
+        if len(valid) < 2:
+            return None
+        last_ts, price = valid[-1]
+        _, prev_close = valid[-2]
+        if prev_close == 0:
+            return None
+        from datetime import datetime, timezone
+
+        trade_date = datetime.fromtimestamp(last_ts, tz=timezone.utc).strftime("%Y-%m-%d")
+        change_pct = (price - prev_close) / prev_close * 100.0
+        return {
+            "symbol": symbol,
+            "date": trade_date,
+            "price": round(price, 3 if symbol.endswith(".SS") or symbol == "3033.HK" else 2),
+            "prev_close": round(prev_close, 3 if symbol.endswith(".SS") or symbol == "3033.HK" else 2),
+            "change_pct": round(change_pct, 2),
+        }
+    except Exception as exc:
+        logger.debug("Yahoo Chart v8 fallback failed for %s: %s", symbol, exc)
+        return None
+
+
 def _batch_fetch_quotes(symbols: list[str]) -> dict[str, dict[str, Any]]:
-    """Fetch latest valid close & previous close for a list of symbols in a single yf.download batch."""
+    """Fetch latest valid close & previous close via yf.download, with Yahoo Chart v8 fallback."""
     if not symbols:
         return {}
     results: dict[str, dict[str, Any]] = {}
@@ -98,39 +158,49 @@ def _batch_fetch_quotes(symbols: list[str]) -> dict[str, dict[str, Any]]:
         )
     except Exception as exc:
         logger.warning("Batch yf.download failed: %s", exc)
-        return results
+        df = None
 
-    if df is None or df.empty:
-        return results
-
-    is_multi = hasattr(df.columns, "levels") and len(df.columns.levels) > 1
-    for sym in symbols:
-        try:
-            if is_multi:
-                if sym not in df.columns.get_level_values(0):
+    if df is not None and not df.empty:
+        is_multi = hasattr(df.columns, "levels") and len(df.columns.levels) > 1
+        for sym in symbols:
+            try:
+                if is_multi:
+                    if sym not in df.columns.get_level_values(0):
+                        continue
+                    sub = df[sym]
+                else:
+                    sub = df
+                if "Close" not in sub:
                     continue
-                sub = df[sym]
-            else:
-                sub = df
-            if "Close" not in sub:
-                continue
-            closes = sub["Close"].dropna()
-            if len(closes) < 2:
-                continue
-            price = float(closes.iloc[-1])
-            prev_close = float(closes.iloc[-2])
-            if prev_close == 0:
-                continue
-            change_pct = (price - prev_close) / prev_close * 100.0
-            results[sym] = {
-                "symbol": sym,
-                "date": closes.index[-1].strftime("%Y-%m-%d"),
-                "price": round(price, 2),
-                "prev_close": round(prev_close, 2),
-                "change_pct": round(change_pct, 2),
-            }
-        except Exception as exc:
-            logger.debug("Skipping %s in batch parse: %s", sym, exc)
+                closes = sub["Close"].dropna()
+                if len(closes) < 2:
+                    continue
+                price = float(closes.iloc[-1])
+                prev_close = float(closes.iloc[-2])
+                if prev_close == 0:
+                    continue
+                change_pct = (price - prev_close) / prev_close * 100.0
+                decimals = 3 if sym in ("3033.HK", "510300.SS") else 2
+                results[sym] = {
+                    "symbol": sym,
+                    "date": closes.index[-1].strftime("%Y-%m-%d"),
+                    "price": round(price, decimals),
+                    "prev_close": round(prev_close, decimals),
+                    "change_pct": round(change_pct, 2),
+                }
+            except Exception as exc:
+                logger.debug("Skipping %s in batch parse: %s", sym, exc)
+
+    missing = [s for s in symbols if s not in results]
+    if missing:
+        logger.info("Fetching %d missing symbol(s) via Yahoo Chart v8 fallback: %s", len(missing), missing)
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            fmap = {pool.submit(_fetch_single_v8_quote, s): s for s in missing}
+            for fut in as_completed(fmap):
+                sym = fmap[fut]
+                q = fut.result()
+                if q:
+                    results[sym] = q
     return results
 
 
@@ -220,3 +290,42 @@ def fetch_hk_aftermarket_snapshot() -> dict[str, Any]:
 
     bellwethers.sort(key=lambda x: x["change_pct"], reverse=True)
     return {"indices": indices, "bellwethers": bellwethers}
+
+
+def fetch_hk_midday_snapshot() -> dict[str, Any]:
+    """Fetch HK morning-close indices, sector bellwethers, A-shares, and APAC live quotes in one batch."""
+    all_syms = (
+        list(HK_INDEX_SYMBOLS.keys())
+        + [b[0] for b in HK_SECTOR_BELLWETHERS]
+        + list(HK_MIDDAY_APAC_SYMBOLS.keys())
+    )
+    raw = _batch_fetch_quotes(all_syms)
+
+    indices: dict[str, Any] = {}
+    for sym, label in HK_INDEX_SYMBOLS.items():
+        if sym in raw:
+            q = dict(raw[sym])
+            q["label"] = label
+            indices[sym] = q
+
+    bellwethers: list[dict[str, Any]] = []
+    for sym, name, sector in HK_SECTOR_BELLWETHERS:
+        if sym in raw:
+            q = dict(raw[sym])
+            q["name_zh"] = name
+            q["sector_zh"] = sector
+            bellwethers.append(q)
+    bellwethers.sort(key=lambda x: x["change_pct"], reverse=True)
+
+    apac_and_ashares: dict[str, Any] = {}
+    for sym, label in HK_MIDDAY_APAC_SYMBOLS.items():
+        if sym in raw:
+            q = dict(raw[sym])
+            q["label"] = label
+            apac_and_ashares[sym] = q
+
+    return {
+        "indices": indices,
+        "bellwethers": bellwethers,
+        "apac_and_ashares": apac_and_ashares,
+    }

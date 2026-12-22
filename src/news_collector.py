@@ -38,6 +38,7 @@ HK_RSS_FEEDS: list[tuple[str, str]] = [
 
 HK_JIN10_KEYWORDS = (
     "港股", "恒指", "恒生", "港交所", "南向资金", "南向資金", "北水", "香港",
+    "A股", "上证", "上證", "沪深300", "滬深300", "深成指", "创业板", "創業板", "沪指", "滬指",
     "中概", "人民币", "人民幣", "央行", "中国", "中國", "降准", "降準", "降息",
     "LPR", "PMI", "CPI", "GDP", "美联储", "美聯儲", "美股", "关税", "關稅",
     "日经", "日經", "日股", "日本央行", "日元", "日圓", "韩国", "韓國", "韩股", "韓股",
@@ -183,8 +184,8 @@ def collect_hk_news(token: str = "", hours: int = 12) -> dict[str, Any]:
     if token:
         try:
             client = Jin10McpClient(token)
-            # 1. Quotes for USDCNH, USDJPY, HSI, and N225
-            for code in ("USDCNH", "USDJPY", "HSI", "N225"):
+            # 1. Quotes for USDCNH, USDJPY, HSI, N225, and SSE Composite (000001)
+            for code in ("USDCNH", "USDJPY", "HSI", "N225", "000001"):
                 try:
                     q = client.call_tool("get_quote", {"code": code})
                     if isinstance(q, dict) and q.get("data"):

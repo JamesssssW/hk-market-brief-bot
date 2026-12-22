@@ -50,7 +50,7 @@ class LLMClient:
                 body = {
                     "model": model_id,
                     "temperature": temperature,
-                    "max_tokens": max(max_tokens, 2000),
+                    "max_tokens": max_tokens,
                     "messages": [
                         {"role": "system", "content": system_prompt},
                         {"role": "user", "content": user_prompt},

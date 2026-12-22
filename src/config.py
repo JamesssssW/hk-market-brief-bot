@@ -49,6 +49,8 @@ class Config:
     hk_min_rvol: float
     hk_min_abs_change_pct: float
     hk_max_movers_per_side: int
+    hk_midday_min_turnover_hkd: float
+    hk_midday_min_rvol: float
     include_source_links: bool
     output_dir: Path
 
@@ -81,6 +83,8 @@ def load_config() -> Config:
         hk_min_rvol=_env_float("HK_MIN_RVOL", 2.0),
         hk_min_abs_change_pct=_env_float("HK_MIN_ABS_CHANGE_PCT", 2.0),
         hk_max_movers_per_side=_env_int("HK_MAX_MOVERS_PER_SIDE", 8),
+        hk_midday_min_turnover_hkd=_env_float("HK_MIDDAY_MIN_TURNOVER_HKD", 50_000_000.0),
+        hk_midday_min_rvol=_env_float("HK_MIDDAY_MIN_RVOL", 1.2),
         include_source_links=_env_bool("INCLUDE_SOURCE_LINKS", True),
         output_dir=Path(os.getenv("OUTPUT_DIR", "output")),
     )

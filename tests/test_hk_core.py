@@ -27,7 +27,9 @@ def _dummy_config(tmp_path: Path) -> Config:
         hk_min_rvol=2.0,
         hk_min_abs_change_pct=2.0,
         hk_max_movers_per_side=8,
-        include_source_links=False,
+        hk_midday_min_turnover_hkd=50_000_000.0,
+        hk_midday_min_rvol=1.2,
+        include_source_links=True,
         output_dir=tmp_path,
     )
 
@@ -107,3 +109,57 @@ def test_hk_adr_embed_and_discord_dry_run(tmp_path: Path) -> None:
     res = client.send(content="Test HK", embeds=[embed])
     assert res["dry_run"] is True
     assert (tmp_path / "hk_premarket" / "payload_01.json").exists()
+
+
+def test_hk_midday_deterministic_and_volume_label() -> None:
+    from src.jobs.hk_midday import _build_deterministic_midday
+
+    snapshot = {
+        "indices": {
+            "^HSI": {"price": 22256.74, "change_pct": 0.59},
+            "^HSCE": {"price": 7595.19, "change_pct": 0.79},
+            "3033.HK": {"price": 3.506, "change_pct": -0.40},
+            "2800.HK": {"price": 22.44, "change_pct": 0.54},
+        },
+        "apac_and_ashares": {
+            "000001.SS": {"price": 3598.18, "change_pct": -0.72},
+            "510300.SS": {"price": 4.03, "change_pct": -0.97},
+            "399001.SZ": {"price": 10646.64, "change_pct": -1.72},
+            "^N225": {"price": 61197.3, "change_pct": 1.15},
+            "^KS11": {"price": 5184.27, "change_pct": 0.85},
+            "^TWII": {"price": 38810.63, "change_pct": 1.25},
+        },
+        "bellwethers": [
+            {"name_zh": "騰訊", "change_pct": 1.5},
+            {"name_zh": "阿里", "change_pct": -0.8},
+        ],
+    }
+    news_bundle = {
+        "jin10_flashes": [{"content": "港股早市半日成交額破千億", "url": "https://flash.jin10.com/detail/123"}],
+        "hk_rss_headlines": [{"source": "CNBC Asia", "title": "China stocks dip", "url": "https://example.com/news"}],
+    }
+    text = _build_deterministic_midday(snapshot, news_bundle)
+    assert "**半日大市**" in text
+    assert "**A股與亞太對比**" in text
+    assert "上證 3,598.18（-0.72%）" in text
+    assert "滬深300 ETF -0.97%" in text
+    assert "深成指 -1.72%" in text
+    assert "[金十快訊](https://flash.jin10.com/detail/123)" in text
+    assert "[CNBC Asia](https://example.com/news)" in text
+    assert "**午後觀察**" in text
+
+    midday_embed = build_hk_volume_movers_embed(
+        {
+            "filters": {
+                "min_market_cap_hkd_yi": 100.0,
+                "min_turnover_hkd_yi": 0.5,
+                "min_rvol": 1.2,
+                "min_abs_change_pct": 2.0,
+            },
+            "gainers": [],
+            "losers": [],
+        },
+        llm=None,
+        session_label="午盤",
+    )
+    assert midday_embed["title"] == "港股午盤成交量異動股（量比 ≥ 1.2x ｜ 成交 ≥ 0.5億 ｜ 市值 ≥ 100億）"
