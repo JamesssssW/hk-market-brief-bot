@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import os
 from typing import Optional
 
 import requests
@@ -13,9 +14,22 @@ logger = logging.getLogger(__name__)
 
 OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
 
+DEFAULT_FREE_FALLBACK_MODELS: tuple[str, ...] = (
+    "z-ai/glm-5.3:free",
+    "google/gemma-4-31b-it:free",
+    "openrouter/free",
+)
+
+
+def _get_free_fallback_models() -> list[str]:
+    raw = os.getenv("OPENROUTER_FREE_MODELS", "").strip()
+    if raw:
+        return [m.strip() for m in raw.split(",") if m.strip()]
+    return list(DEFAULT_FREE_FALLBACK_MODELS)
+
 
 class LLMClient:
-    def __init__(self, config: Config, timeout: int = 55) -> None:
+    def __init__(self, config: Config, timeout: int = 60) -> None:
         self.config = config
         self.timeout = timeout
 
@@ -41,9 +55,14 @@ class LLMClient:
             "HTTP-Referer": "https://github.com/JamesssssW/hk-market-brief-bot",
             "X-Title": "HK Market Brief Bot",
         }
-        models = [self.config.openrouter_model]
-        if self.config.openrouter_fallback_model and self.config.openrouter_fallback_model not in models:
-            models.append(self.config.openrouter_fallback_model)
+        models: list[str] = []
+        for candidate in (
+            self.config.openrouter_model,
+            self.config.openrouter_fallback_model,
+            *_get_free_fallback_models(),
+        ):
+            if candidate and candidate not in models:
+                models.append(candidate)
 
         for model_id in models:
             try:
@@ -63,7 +82,8 @@ class LLMClient:
                 if choices:
                     text = (choices[0].get("message", {}).get("content") or "").strip()
                     if text:
-                        logger.info("Generated copy via OpenRouter (%s, %d chars).", model_id, len(text))
+                        actual = data.get("model") or model_id
+                        logger.info("Generated copy via OpenRouter (%s, %d chars).", actual, len(text))
                         return text
             except Exception as exc:
                 logger.warning("OpenRouter model %s failed: %s", model_id, exc)

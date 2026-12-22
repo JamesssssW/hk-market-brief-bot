@@ -163,3 +163,35 @@ def test_hk_midday_deterministic_and_volume_label() -> None:
         session_label="午盤",
     )
     assert midday_embed["title"] == "港股午盤成交量異動股（量比 ≥ 1.2x ｜ 成交 ≥ 0.5億 ｜ 市值 ≥ 100億）"
+
+
+def test_llm_free_fallback_on_402(tmp_path: Path, monkeypatch) -> None:
+    import requests as req_mod
+    from dataclasses import replace
+
+    cfg = replace(_dummy_config(tmp_path), openrouter_api_key="test-key")
+    called_models: list[str] = []
+
+    class _FakeResp:
+        def __init__(self, status_code: int, payload: dict):
+            self.status_code = status_code
+            self._payload = payload
+
+        def raise_for_status(self) -> None:
+            if self.status_code >= 400:
+                raise req_mod.HTTPError(f"{self.status_code} Payment Required")
+
+        def json(self) -> dict:
+            return self._payload
+
+    def _fake_post(url: str, headers: dict, json: dict, timeout: int):
+        model = json["model"]
+        called_models.append(model)
+        if not model.endswith(":free"):
+            return _FakeResp(402, {"error": "insufficient credits"})
+        return _FakeResp(200, {"model": model, "choices": [{"message": {"content": "FREE_OK"}}]})
+
+    monkeypatch.setattr(req_mod, "post", _fake_post)
+    out = LLMClient(cfg).generate(system_prompt="sys", user_prompt="usr")
+    assert out == "FREE_OK"
+    assert called_models == ["openai/gpt-4o-mini", "google/gemini-2.5-flash-lite", "z-ai/glm-5.3:free"]
