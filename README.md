@@ -30,9 +30,9 @@ python main.py hk-aftermarket --dry-run --force
 | `DISCORD_WEBHOOK_HK_BRIEF` | ✅ | 港股盤前／盤後主頻道 Discord Webhook URL |
 | `DISCORD_WEBHOOK_HK_BRIEF_2` | 選填 | 第二組同步頻道 Discord Webhook URL |
 | `OPENROUTER_API_KEY` | ✅ | OpenRouter API Key（預設 `openai/gpt-4o-mini`，備援 `google/gemini-2.5-flash-lite` → `:free` 免費層） |
-| `LOCAL_LLM_BASE_URL` | 選填 | 優先使用之本機 LLM Cloudflare Tunnel URL（如 `https://llm.yourdomain.com`，唔通即刻 4 秒 fast-fail 退回 OpenRouter） |
-| `LOCAL_LLM_MODEL` | 選填 | GitHub **Variable**：本機模型名稱（預設 `qwen3.6`，如 `gemma4:12b`、`qwen3.6:35b`） |
-| `LOCAL_LLM_API_KEY` | 選填 | 若本機服務／反代有 Bearer Auth 時填寫 |
-| `CF_ACCESS_CLIENT_ID` | 選填 | Cloudflare Access Service Token Client ID（保護 Tunnel 端點） |
-| `CF_ACCESS_CLIENT_SECRET` | 選填 | Cloudflare Access Service Token Client Secret |
+| `LOCAL_LLM_BASE_URL` | 選填 | 優先使用之本機 LLM 網址（**推薦 Tailscale 內網**：如 `http://100.x.y.z:11434`；亦支援 ngrok／Cloudflare Tunnel） |
+| `LOCAL_LLM_MODEL` | 選填 | GitHub **Variable**：本機模型名稱（預設 `qwen3.6`，如 `gemma4:12b`、`qwen3.6:35b-a3b`） |
+| `TS_OAUTH_CLIENT_ID` / `TS_OAUTH_SECRET` | 選填 | **Tailscale OAuth Client**（免費、免域名、免信用卡；設定後 workflow 自動臨時連線至內網，預設 tag `tag:ci`，可用 Variable `TS_TAGS` 覆寫） |
+| `LOCAL_LLM_API_KEY` | 選填 | 若使用 ngrok Traffic Policy 或反代 Bearer Token 時填寫 |
+| `CF_ACCESS_CLIENT_ID` / `CF_ACCESS_CLIENT_SECRET` | 選填 | 若改用 Cloudflare Tunnel + Access Service Token 時填寫 |
 | `JIN10_MCP_TOKEN` | 建議 | 金十數據 MCP Token（中港快訊、財經日曆及 USDCNH/HSI 報價） |
