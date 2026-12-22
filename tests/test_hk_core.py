@@ -273,3 +273,41 @@ def test_local_llm_connect_timeout_falls_back_to_openrouter(tmp_path: Path, monk
     assert out == "FALLBACK_FREE_OK"
     assert urls[0] == "https://llm.example.com/v1/chat/completions"
     assert "openrouter.ai" in urls[-1]
+
+
+def test_local_llm_retries_once_on_cuda_cold_load_crash(tmp_path: Path, monkeypatch) -> None:
+    import time as time_mod
+    import requests as req_mod
+    from dataclasses import replace
+
+    monkeypatch.setenv("LOCAL_LLM_BASE_URL", "https://llm.example.com")
+    monkeypatch.setenv("LOCAL_LLM_MODEL", "qwen4:35b-a3b")
+    monkeypatch.setattr(time_mod, "sleep", lambda _s: None)
+
+    cfg = replace(_dummy_config(tmp_path), openrouter_api_key="or-key")
+    attempts = {"local": 0}
+
+    class _FakeResp:
+        def __init__(self, status_code: int, payload: dict, text: str = ""):
+            self.status_code = status_code
+            self._payload = payload
+            self.text = text
+
+        def json(self) -> dict:
+            return self._payload
+
+    def _fake_post(url: str, headers: dict, json: dict, timeout):
+        assert "llm.example.com" in url
+        attempts["local"] += 1
+        if attempts["local"] == 1:
+            return _FakeResp(
+                500,
+                {},
+                text='{"error":{"message":"llama-server process has terminated: exit status 0xc0000409: CUDA error: shared object initialization failed"}}',
+            )
+        return _FakeResp(200, {"model": "qwen4:35b-a3b", "choices": [{"message": {"content": "RETRY_OK"}}]})
+
+    monkeypatch.setattr(req_mod, "post", _fake_post)
+    out = LLMClient(cfg).generate(system_prompt="sys", user_prompt="usr")
+    assert out == "RETRY_OK"
+    assert attempts["local"] == 2
