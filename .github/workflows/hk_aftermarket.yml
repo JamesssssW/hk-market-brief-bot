@@ -40,8 +40,14 @@ jobs:
           DISCORD_WEBHOOK_HK_BRIEF: ${{ secrets.DISCORD_WEBHOOK_HK_BRIEF }}
           DISCORD_WEBHOOK_HK_BRIEF_2: ${{ secrets.DISCORD_WEBHOOK_HK_BRIEF_2 }}
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          LOCAL_LLM_BASE_URL: ${{ secrets.LOCAL_LLM_BASE_URL }}
+          LOCAL_LLM_MODEL: ${{ vars.LOCAL_LLM_MODEL }}
+          LOCAL_LLM_API_KEY: ${{ secrets.LOCAL_LLM_API_KEY }}
+          CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+          CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
           JIN10_MCP_TOKEN: ${{ secrets.JIN10_MCP_TOKEN }}
           OPENROUTER_MODEL: ${{ vars.OPENROUTER_MODEL || 'openai/gpt-4o-mini' }}
+          OPENROUTER_FREE_MODELS: ${{ vars.OPENROUTER_FREE_MODELS }}
           HK_MIN_MARKET_CAP_HKD: ${{ vars.HK_MIN_MARKET_CAP_HKD || '10000000000' }}
           HK_MIN_TURNOVER_HKD: ${{ vars.HK_MIN_TURNOVER_HKD || '100000000' }}
           HK_MIN_RVOL: ${{ vars.HK_MIN_RVOL || '2.0' }}

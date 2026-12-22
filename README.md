@@ -29,5 +29,10 @@ python main.py hk-aftermarket --dry-run --force
 | :--- | :---: | :--- |
 | `DISCORD_WEBHOOK_HK_BRIEF` | ✅ | 港股盤前／盤後主頻道 Discord Webhook URL |
 | `DISCORD_WEBHOOK_HK_BRIEF_2` | 選填 | 第二組同步頻道 Discord Webhook URL |
-| `OPENROUTER_API_KEY` | ✅ | OpenRouter API Key（預設 `openai/gpt-4o-mini`，備援 `google/gemini-2.5-flash-lite`） |
+| `OPENROUTER_API_KEY` | ✅ | OpenRouter API Key（預設 `openai/gpt-4o-mini`，備援 `google/gemini-2.5-flash-lite` → `:free` 免費層） |
+| `LOCAL_LLM_BASE_URL` | 選填 | 優先使用之本機 LLM Cloudflare Tunnel URL（如 `https://llm.yourdomain.com`，唔通即刻 4 秒 fast-fail 退回 OpenRouter） |
+| `LOCAL_LLM_MODEL` | 選填 | GitHub **Variable**：本機模型名稱（預設 `qwen3.6`，如 `gemma4:12b`、`qwen3.6:35b`） |
+| `LOCAL_LLM_API_KEY` | 選填 | 若本機服務／反代有 Bearer Auth 時填寫 |
+| `CF_ACCESS_CLIENT_ID` | 選填 | Cloudflare Access Service Token Client ID（保護 Tunnel 端點） |
+| `CF_ACCESS_CLIENT_SECRET` | 選填 | Cloudflare Access Service Token Client Secret |
 | `JIN10_MCP_TOKEN` | 建議 | 金十數據 MCP Token（中港快訊、財經日曆及 USDCNH/HSI 報價） |
