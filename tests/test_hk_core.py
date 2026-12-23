@@ -92,6 +92,25 @@ def test_hk_volume_movers_embed_deterministic() -> None:
     assert "[**3696.HK**](https://www.futunn.com/hk/stock/03696-HK)" in embed["description"]
     assert "-4.7%" in embed["description"]
 
+    zh_sample = {
+        "filters": sample["filters"],
+        "gainers": [
+            {
+                "hk_code": "2723.HK",
+                "name_zh": "深演智能\u3000\u3000\u3000",
+                "name_en": "Beijing DeepZero",
+                "change_pct": 27.8,
+                "rvol": 2.2,
+                "turnover_hkd_yi": 10.1,
+                "sector_zh": "科網軟件",
+                "news": [],
+            }
+        ],
+        "losers": [],
+    }
+    zh_embed = build_hk_volume_movers_embed(zh_sample, llm=None)
+    assert "[深演智能](https://www.tradingview.com/chart/?symbol=HKEX:2723)" in zh_embed["description"]
+
 
 def test_hk_adr_embed_and_discord_dry_run(tmp_path: Path) -> None:
     llm = LLMClient(_dummy_config(tmp_path))

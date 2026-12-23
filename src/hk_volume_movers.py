@@ -102,7 +102,7 @@ def _query_hk_volume_movers(
             {"left": "relative_volume_10d_calc", "operation": "egreater", "right": min_rvol},
             change_filter,
         ],
-        "options": {"lang": "en"},
+        "options": {"lang": "zh_TW"},
         "markets": ["hongkong"],
         "symbols": {"query": {"types": []}, "tickers": []},
         "columns": [
@@ -135,11 +135,13 @@ def _query_hk_volume_movers(
         if chg is None or rvol is None:
             continue
         hk_code = _fmt_hk_code(str(raw_code))
+        clean_name = str(desc or hk_code).replace("\u3000", " ").strip()
         movers.append(
             {
                 "hk_code": hk_code,
                 "raw_code": str(raw_code),
-                "name_en": str(desc or hk_code),
+                "name_zh": clean_name,
+                "name_en": clean_name,
                 "change_pct": round(float(chg), 2),
                 "close_hkd": round(float(close_p), 2) if close_p is not None else None,
                 "volume": int(vol) if vol is not None else 0,
@@ -275,7 +277,7 @@ def _enrich_hk_movers_with_llm(
     compact = [
         {
             "hk_code": m["hk_code"],
-            "name_en": m["name_en"],
+            "name_zh": m.get("name_zh") or m.get("name_en"),
             "change_pct": m["change_pct"],
             "rvol": m["rvol"],
             "turnover_hkd_yi": m["turnover_hkd_yi"],
@@ -339,7 +341,11 @@ def build_hk_volume_movers_embed(
     def _render_row(m: dict[str, Any], default_reason: str) -> str:
         code = str(m["hk_code"]).upper()
         ai = ai_map.get(code) or {}
-        name_zh = str(ai.get("name_zh") or m.get("name_en", "")[:16]).strip()
+        tv_name = str(m.get("name_zh") or "").replace("\u3000", " ").strip()
+        if any("\u4e00" <= ch <= "\u9fff" for ch in tv_name):
+            name_zh = tv_name
+        else:
+            name_zh = str(ai.get("name_zh") or tv_name or m.get("name_en", "")[:16]).strip()
         sector = str(ai.get("sector") or m.get("sector_zh") or "港股").strip()
         news = m.get("news") or []
         fallback_reason = news[0][:80] if news else default_reason
