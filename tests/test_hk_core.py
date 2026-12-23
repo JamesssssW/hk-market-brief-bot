@@ -251,7 +251,7 @@ def test_local_llm_priority_and_cf_access_headers(tmp_path: Path, monkeypatch) -
     assert calls[0]["headers"]["Authorization"] == "Bearer local-secret"
     assert calls[0]["headers"]["CF-Access-Client-Id"] == "cf-id"
     assert calls[0]["headers"]["CF-Access-Client-Secret"] == "cf-secret"
-    assert calls[0]["timeout"] == (4.0, 120.0)
+    assert calls[0]["timeout"] == (4.0, 300.0)
 
 
 def test_local_llm_connect_timeout_falls_back_to_openrouter(tmp_path: Path, monkeypatch) -> None:
