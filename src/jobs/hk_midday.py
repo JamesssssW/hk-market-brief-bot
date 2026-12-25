@@ -13,7 +13,7 @@ from src.config import Config
 from src.discord_client import DiscordClient
 from src.hk_calendar import format_hk_timestamps, should_run_hk_today
 from src.hk_volume_movers import build_hk_volume_movers_embed, fetch_hk_volume_movers
-from src.llm_client import LLMClient
+from src.llm_client import LLMClient, format_generation_footer
 from src.market_data import fetch_hk_midday_snapshot
 from src.news_collector import collect_hk_news
 
@@ -169,6 +169,7 @@ def run_hk_midday(
         temperature=0.25,
         max_tokens=1600,
     )
+    wrap_used_llm = bool(wrap_desc)
     if not wrap_desc:
         wrap_desc = _build_deterministic_midday(snapshot, news_bundle)
 
@@ -176,6 +177,7 @@ def run_hk_midday(
         "title": f"港股午盤速報 ｜ {ts['hkt_header']}（{ts['weekday_zh']}）",
         "description": wrap_desc[:4000],
         "color": 0x0EA5E9,
+        "footer": {"text": format_generation_footer(llm, used_llm=wrap_used_llm)},
     }
     embed_volume_movers = build_hk_volume_movers_embed(vol_movers, llm=llm, session_label="午盤")
 
