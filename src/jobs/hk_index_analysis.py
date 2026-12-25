@@ -17,7 +17,7 @@ from src.analysis.technicals import build_usindex_analysis
 from src.charts.candlestick import render_candlestick_chart
 from src.config import Config
 from src.discord_client import DiscordClient
-from src.llm_client import LLMClient
+from src.llm_client import LLMClient, format_generation_footer
 
 logger = logging.getLogger(__name__)
 
@@ -245,21 +245,26 @@ def run_hk_index_charts(
     if not analyzed:
         return []
 
-    def _gen_text(item: tuple[str, dict[str, Any], Path, str]) -> str:
+    def _gen_text(item: tuple[str, dict[str, Any], Path, str]) -> tuple[str, str]:
         _, analysis, _, _ = item
-        return _build_llm_report(llm, analysis) or _build_deterministic_report(analysis)
+        txt = _build_llm_report(llm, analysis)
+        model_footer = format_generation_footer(llm, used_llm=bool(txt))
+        return (txt or _build_deterministic_report(analysis), model_footer)
 
     with ThreadPoolExecutor(max_workers=2) as pool:
-        texts = list(pool.map(_gen_text, analyzed))
+        results = list(pool.map(_gen_text, analyzed))
 
     reports: list[dict[str, Any]] = []
-    for idx, ((ticker, analysis, chart_path, chart_name), report_text) in enumerate(zip(analyzed, texts)):
+    for idx, ((ticker, analysis, chart_path, chart_name), (report_text, model_footer)) in enumerate(
+        zip(analyzed, results)
+    ):
         trendline = analysis.get("trendline")
-        footer_text = (
+        base_footer = (
             trendline["footer_zh"]
             if trendline
             else "水平點線為程式自動識別之候選支持／阻力與關鍵 EMA 參考。"
         )
+        footer_text = f"{base_footer} ｜ {model_footer}"
         display_title = HK_DISPLAY_TITLES.get(ticker, ticker)
         header = (
             f"**{display_title}｜每日交易觀察**\n"

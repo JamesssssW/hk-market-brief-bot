@@ -203,7 +203,7 @@ def test_llm_free_fallback_on_402(tmp_path: Path, monkeypatch) -> None:
         def json(self) -> dict:
             return self._payload
 
-    def _fake_post(url: str, headers: dict, json: dict, timeout: int):
+    def _fake_post(url: str, headers: dict, json: dict, timeout, stream=False):
         model = json["model"]
         called_models.append(model)
         if not model.endswith(":free"):
@@ -213,7 +213,11 @@ def test_llm_free_fallback_on_402(tmp_path: Path, monkeypatch) -> None:
     monkeypatch.setattr(req_mod, "post", _fake_post)
     out = LLMClient(cfg).generate(system_prompt="sys", user_prompt="usr")
     assert out == "FREE_OK"
-    assert called_models == ["openai/gpt-4o-mini", "google/gemini-2.5-flash-lite", "z-ai/glm-5.3:free"]
+    assert called_models == [
+        "openai/gpt-4o-mini",
+        "google/gemini-2.5-flash-lite",
+        "nvidia/nemotron-3.5-super-vl:free",
+    ]
 
 
 def test_local_llm_priority_and_cf_access_headers(tmp_path: Path, monkeypatch) -> None:
@@ -279,7 +283,7 @@ def test_local_llm_connect_timeout_falls_back_to_openrouter(tmp_path: Path, monk
         def json(self) -> dict:
             return self._payload
 
-    def _fake_post(url: str, headers: dict, json: dict, timeout):
+    def _fake_post(url: str, headers: dict, json: dict, timeout, stream=False):
         urls.append(url)
         if "llm.example.com" in url:
             raise req_mod.ConnectTimeout("PC powered off")
@@ -288,10 +292,19 @@ def test_local_llm_connect_timeout_falls_back_to_openrouter(tmp_path: Path, monk
         return _FakeResp(200, {"model": json["model"], "choices": [{"message": {"content": "FALLBACK_FREE_OK"}}]})
 
     monkeypatch.setattr(req_mod, "post", _fake_post)
-    out = LLMClient(cfg).generate(system_prompt="sys", user_prompt="usr")
+    client = LLMClient(cfg)
+    out = client.generate(system_prompt="sys", user_prompt="usr")
     assert out == "FALLBACK_FREE_OK"
+    assert client.last_model_label == "OpenRouter (nvidia/nemotron-3.5-super-vl:free)"
     assert urls[0] == "https://llm.example.com/v1/chat/completions"
     assert "openrouter.ai" in urls[-1]
+
+    # Second call skips tripped Local LLM and 402 paid OpenRouter models
+    urls.clear()
+    out2 = client.generate(system_prompt="sys", user_prompt="usr2")
+    assert out2 == "FALLBACK_FREE_OK"
+    assert len(urls) == 1
+    assert "openrouter.ai" in urls[0]
 
 
 def test_local_llm_retries_once_on_cuda_cold_load_crash(tmp_path: Path, monkeypatch) -> None:
@@ -327,6 +340,59 @@ def test_local_llm_retries_once_on_cuda_cold_load_crash(tmp_path: Path, monkeypa
         return _FakeResp(200, {"model": "qwen4:35b-a3b", "choices": [{"message": {"content": "RETRY_OK"}}]})
 
     monkeypatch.setattr(req_mod, "post", _fake_post)
-    out = LLMClient(cfg).generate(system_prompt="sys", user_prompt="usr")
+    client = LLMClient(cfg)
+    out = client.generate(system_prompt="sys", user_prompt="usr")
     assert out == "RETRY_OK"
+    assert client.last_model_label == "Local LLM (qwen4:35b-a3b)"
     assert attempts["local"] == 2
+
+
+def test_hk_sse_deadline_and_model_footer() -> None:
+    import time
+    from src.hk_volume_movers import build_hk_volume_movers_embed
+    from src.llm_client import _build_openrouter_body, _read_chat_response, format_generation_footer
+
+    nem = _build_openrouter_body("nvidia/nemotron-3.5-super-vl:free", "sys", "usr", 0.2, 1600)
+    assert nem["reasoning"] == {"effort": "none"}
+    assert nem["stream"] is True
+
+    class _FakeSSEResp:
+        headers = {"Content-Type": "text/event-stream; charset=utf-8"}
+
+        def __init__(self, lines: list[bytes]):
+            self._lines = lines
+
+        def iter_lines(self, decode_unicode: bool = False):
+            for ln in self._lines:
+                yield ln
+
+    expired = _FakeSSEResp([b": OPENROUTER PROCESSING"])
+    txt, _fin, _reas, _m, timed_out = _read_chat_response(
+        expired,
+        attempt_deadline=time.monotonic() - 1.0,
+        fallback_model="fallback",
+    )
+    assert timed_out is True
+    assert txt == ""
+
+    class _FakeLLM:
+        is_available = True
+        last_model_label = "OpenRouter (nvidia/nemotron-3.5-super-vl:free)"
+
+        def generate(self, **_kwargs):
+            return '{"0700.HK": {"name_zh": "騰訊控股", "sector": "科技互聯網", "reason": "業績勝預期帶動放量急升"}}'
+
+    sample = {
+        "filters": {"min_rvol": 2.0, "min_abs_change_pct": 2.0, "min_turnover_hkd_yi": 1.0, "min_market_cap_hkd_yi": 100.0},
+        "gainers": [
+            {"hk_code": "0700.HK", "name_zh": "騰訊控股", "name_en": "Tencent", "rvol": 2.5, "change_pct": 4.2, "turnover_hkd_yi": 120.0, "news": []}
+        ],
+        "losers": [],
+    }
+    embed_ai = build_hk_volume_movers_embed(sample, llm=_FakeLLM())
+    assert embed_ai["footer"]["text"] == "🤖 生成模型：OpenRouter (nvidia/nemotron-3.5-super-vl:free)"
+
+    embed_fb = build_hk_volume_movers_embed(sample, llm=None)
+    assert embed_fb["footer"]["text"] == "⚙️ 生成來源：基礎模板（LLM 暫不可用）"
+    assert format_generation_footer(_FakeLLM(), used_llm=False) == "⚙️ 生成來源：基礎模板（LLM 暫不可用）"
+

@@ -12,7 +12,7 @@ from typing import Any
 from src.config import Config
 from src.discord_client import DiscordClient
 from src.hk_calendar import format_hk_timestamps, should_run_hk_today
-from src.llm_client import LLMClient
+from src.llm_client import LLMClient, format_generation_footer
 from src.market_data import fetch_hk_adr_movers, fetch_hk_premarket_snapshot
 from src.news_collector import collect_hk_news
 
@@ -118,10 +118,16 @@ def _build_adr_embed(adr_rows: list[dict[str, Any]], llm: LLMClient) -> dict[str
     else:
         lines.append("• 隔晚重磅港股 ADR 普遍造好，暫無明顯下跌股")
 
+    if not notable:
+        adr_footer = "⚙️ 生成來源：基礎模板（無顯著異動 ADR 新聞）"
+    else:
+        adr_footer = format_generation_footer(llm, used_llm=bool(ai_reasons))
+
     return {
         "title": "隔晚重磅港股 ADR 與中概焦點",
         "description": "\n".join(lines)[:4000],
         "color": 0xF59E0B,
+        "footer": {"text": adr_footer},
     }
 
 
@@ -187,6 +193,7 @@ def run_hk_premarket(
         temperature=0.25,
         max_tokens=1600,
     )
+    focus_used_llm = bool(focus_desc)
     if not focus_desc:
         focus_desc = _build_deterministic_premarket_focus(macro, news_bundle)
 
@@ -194,6 +201,7 @@ def run_hk_premarket(
         "title": f"港股盤前速報 ｜ {ts['hkt_header']}（{ts['weekday_zh']}）",
         "description": focus_desc[:4000],
         "color": 0x3B82F6,
+        "footer": {"text": format_generation_footer(llm, used_llm=focus_used_llm)},
     }
     embed_adr = _build_adr_embed(adr_rows, llm)
 

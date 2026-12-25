@@ -14,7 +14,7 @@ from src.discord_client import DiscordClient
 from src.hk_calendar import format_hk_timestamps, should_run_hk_today
 from src.hk_volume_movers import build_hk_volume_movers_embed, fetch_hk_volume_movers
 from src.jobs.hk_index_analysis import run_hk_index_charts
-from src.llm_client import LLMClient
+from src.llm_client import LLMClient, format_generation_footer
 from src.market_data import fetch_hk_aftermarket_snapshot
 from src.news_collector import collect_hk_news
 
@@ -143,6 +143,7 @@ def run_hk_aftermarket(
         temperature=0.25,
         max_tokens=1600,
     )
+    wrap_used_llm = bool(wrap_desc)
     if not wrap_desc:
         wrap_desc = _build_deterministic_aftermarket(snapshot, news_bundle)
 
@@ -150,6 +151,7 @@ def run_hk_aftermarket(
         "title": f"港股盤後速報 ｜ {ts['hkt_header']}（{ts['weekday_zh']}）",
         "description": wrap_desc[:4000],
         "color": 0x22C55E,
+        "footer": {"text": format_generation_footer(llm, used_llm=wrap_used_llm)},
     }
     embed_volume_movers = build_hk_volume_movers_embed(vol_movers, llm=llm)
 

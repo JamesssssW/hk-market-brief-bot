@@ -12,7 +12,7 @@ import feedparser
 import requests
 import yfinance as yf
 
-from src.llm_client import LLMClient
+from src.llm_client import LLMClient, format_generation_footer
 
 logger = logging.getLogger(__name__)
 
@@ -374,8 +374,13 @@ def build_hk_volume_movers_embed(
         lines.append(f"• 暫無符合門檻（市值 ≥ {mcap_yi:g}億、成交 ≥ {turnover_yi:g}億）嘅放量急跌港股")
 
     prefix = f"港股{session_label}成交量異動股" if session_label else "港股成交量異動股"
+    if not (gainers or losers):
+        footer_text = "⚙️ 生成來源：基礎模板（無符合條件異動股）"
+    else:
+        footer_text = format_generation_footer(llm, used_llm=bool(ai_map))
     return {
         "title": f"{prefix}（量比 ≥ {rvol_min:g}x ｜ 成交 ≥ {turnover_yi:g}億 ｜ 市值 ≥ {mcap_yi:g}億）",
         "description": "\n".join(lines)[:4000],
         "color": 0x8B5CF6,
+        "footer": {"text": footer_text},
     }
